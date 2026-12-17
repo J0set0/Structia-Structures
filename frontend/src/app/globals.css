@@ -1,0 +1,66 @@
+@import "tailwindcss";
+@import "@fontsource-variable/inter";
+
+@theme {
+  --font-sans: "Inter Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+
+  /* Marca STRUCTIA */
+  --color-midnight: #172b42;
+  --color-midnight-soft: #24405f;
+  --color-teal: #287c72;
+  --color-teal-dark: #1f655d;
+  --color-teal-soft: #e7f2f0;
+  --color-canvas: #f4f6f8;
+  --color-surface: #ffffff;
+
+  /* Texto y líneas */
+  --color-ink: #172b42;
+  --color-ink-soft: #52637a;
+  --color-ink-faint: #8794a5;
+  --color-line: #e3e8ee;
+  --color-line-strong: #cfd7e0;
+
+  /* Estados */
+  --color-danger: #b42318;
+  --color-danger-soft: #fdeceb;
+  --color-warn: #a15c07;
+  --color-warn-soft: #fdf3e1;
+  --color-info: #1d5fa8;
+  --color-info-soft: #e8f1fb;
+
+  --radius-card: 14px;
+  --shadow-card: 0 1px 2px rgb(23 43 66 / 0.04), 0 1px 1px rgb(23 43 66 / 0.03);
+  --shadow-pop: 0 12px 32px rgb(23 43 66 / 0.14), 0 2px 6px rgb(23 43 66 / 0.06);
+
+  --animate-in: fade-in 0.14s ease-out;
+  @keyframes fade-in {
+    from { opacity: 0; transform: translateY(2px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+}
+
+html { height: 100%; }
+
+body {
+  min-height: 100%;
+  background: var(--color-canvas);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  font-feature-settings: "cv11", "ss01";
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+/* Cifras alineadas en tablas e importes */
+.num { font-variant-numeric: tabular-nums; }
+
+:focus-visible { outline: 2px solid var(--color-teal); outline-offset: 2px; }
+
+::selection { background: color-mix(in srgb, var(--color-teal) 22%, transparent); }
+
+/* Barras de desplazamiento discretas */
+* { scrollbar-width: thin; scrollbar-color: var(--color-line-strong) transparent; }
+
+@media (prefers-reduced-motion: reduce) {
+  * { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+}

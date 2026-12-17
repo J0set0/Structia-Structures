@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Oferta {{ quote.number }}</title>
+<style>
+  {{ font_css }}
+  @page { size: A4; }
+  * { box-sizing: border-box; }
+  html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  body { margin: 0; font-family: Inter, "Helvetica Neue", Arial, sans-serif; font-size: 9.5pt; line-height: 1.45; color: #1f2a37; }
+  .page { padding: 0 14mm; }
+  header.top { display: flex; justify-content: space-between; align-items: flex-start; padding-bottom: 9mm; border-bottom: 1.5pt solid #172B42; }
+  .brand { font-size: 17pt; font-weight: 700; letter-spacing: -0.02em; color: #172B42; }
+  .brand-sub { margin-top: 1.5mm; font-size: 8pt; color: #5b6676; line-height: 1.5; }
+  .doc { text-align: right; }
+  .doc-kind { font-size: 8pt; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; color: #287C72; }
+  .doc-number { font-size: 15pt; font-weight: 700; color: #172B42; margin-top: 1mm; }
+  .doc-meta { font-size: 8pt; color: #5b6676; margin-top: 1.5mm; line-height: 1.6; }
+  .parties { display: flex; gap: 8mm; margin-top: 8mm; }
+  .party { flex: 1; }
+  .label { font-size: 7pt; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; color: #8a94a3; margin-bottom: 1.5mm; }
+  .party-name { font-size: 11pt; font-weight: 600; color: #172B42; }
+  .party-line { font-size: 8.5pt; color: #4b5563; }
+  h1 { font-size: 13pt; font-weight: 600; color: #172B42; margin: 9mm 0 1mm; letter-spacing: -0.01em; }
+  .lead { color: #5b6676; font-size: 8.5pt; margin: 0 0 5mm; }
+  table { width: 100%; border-collapse: collapse; }
+  thead { display: table-header-group; }
+  th { font-size: 7pt; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: #8a94a3; text-align: left; padding: 2mm 2mm; border-bottom: 0.75pt solid #d7dce3; }
+  td { padding: 2.2mm 2mm; vertical-align: top; border-bottom: 0.5pt solid #eceff3; }
+  tr { break-inside: avoid; }
+  .num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .chapter td { background: #F4F6F8; font-weight: 600; color: #172B42; border-bottom: none; padding-top: 2.6mm; padding-bottom: 2.6mm; }
+  .code { color: #8a94a3; font-size: 8pt; white-space: nowrap; }
+  .note { color: #6b7686; font-size: 8pt; margin-top: 0.8mm; white-space: pre-line; }
+  .included { color: #287C72; font-size: 8pt; font-weight: 600; }
+  .totals { margin-top: 6mm; margin-left: auto; width: 78mm; break-inside: avoid; }
+  .totals td { border: none; padding: 1.3mm 2mm; }
+  .totals .grand td { border-top: 1.5pt solid #172B42; font-size: 12pt; font-weight: 700; color: #172B42; padding-top: 2.8mm; }
+  .totals .muted td { color: #5b6676; }
+  section.block { margin-top: 8mm; break-inside: avoid; }
+  section.block h2 { font-size: 8pt; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; color: #287C72; margin: 0 0 2mm; }
+  section.block p { margin: 0 0 1.5mm; white-space: pre-line; }
+  .cols { display: flex; gap: 8mm; }
+  .cols > div { flex: 1; }
+  ul.clean { margin: 0; padding-left: 4mm; }
+  ul.clean li { margin-bottom: 0.8mm; }
+  .legal { font-size: 8pt; color: #5b6676; }
+  .sign { display: flex; gap: 10mm; margin-top: 12mm; break-inside: avoid; }
+  .sign > div { flex: 1; border-top: 0.75pt solid #9aa4b2; padding-top: 2mm; font-size: 8pt; color: #5b6676; height: 26mm; }
+  .watermark { position: fixed; top: 42%; left: 0; right: 0; text-align: center; font-size: 78pt; font-weight: 700; color: rgba(23, 43, 66, 0.06); transform: rotate(-24deg); letter-spacing: 0.08em; z-index: 0; }
+  .content { position: relative; z-index: 1; }
+</style>
+</head>
+<body>
+{% if draft %}<div class="watermark">BORRADOR</div>{% endif %}
+<div class="page content">
+  <header class="top">
+    <div>
+      <div class="brand">{{ s.company.name }}</div>
+      <div class="brand-sub">
+        {% if s.company.legal_name and s.company.legal_name != s.company.name %}{{ s.company.legal_name }}<br>{% endif %}
+        {% if s.company.tax_id %}CIF {{ s.company.tax_id }}<br>{% endif %}
+        {% if s.company.address %}{{ s.company.address }}{% if s.company.postal_code or s.company.city %}, {{ s.company.postal_code or '' }} {{ s.company.city or '' }}{% endif %}<br>{% endif %}
+        {{ [s.company.phone, s.company.email, s.company.website] | select | join(' · ') }}
+      </div>
+    </div>
+    <div class="doc">
+      <div class="doc-kind">Oferta económica{% if detailed %} desglosada{% endif %}</div>
+      <div class="doc-number">{{ quote.number }}</div>
+      <div class="doc-meta">
+        Versión {{ version.version_number }}<br>
+        Fecha: {{ (version.issued_at or s.generated_at) | date }}<br>
+        Válida hasta: {{ version.valid_until | date }}
+      </div>
+    </div>
+  </header>
+
+  <div class="parties">
+    <div class="party">
+      <div class="label">Cliente</div>
+      <div class="party-name">{{ s.client.legal_name or s.client.name }}</div>
+      {% if s.client.tax_id %}<div class="party-line">CIF/NIF {{ s.client.tax_id }}</div>{% endif %}
+      {% if s.client.address %}<div class="party-line">{{ s.client.address }}</div>{% endif %}
+      {% if s.client.city or s.client.province %}<div class="party-line">{{ [s.client.postal_code, s.client.city, s.client.province] | select | join(' · ') }}</div>{% endif %}
+      {% if s.client.contact %}<div class="party-line">Att. {{ s.client.contact }}</div>{% endif %}
+    </div>
+    <div class="party">
+      <div class="label">Obra</div>
+      {% if s.project %}
+      <div class="party-name">{{ s.project.name }}</div>
+      {% if s.project.address or s.project.city %}<div class="party-line">{{ [s.project.address, s.project.city, s.project.province] | select | join(' · ') }}</div>{% endif %}
+      <div class="party-line">
+        {% if version.surface_m2 %}{{ version.surface_m2 | qty }} m² de estructura{% endif %}
+        {% if version.floors %} · {{ version.floors }} {{ "planta" if version.floors == 1 else "plantas" }}{% endif %}
+        {% if s.project.typology %} · {{ s.project.typology }}{% endif %}
+      </div>
+      {% else %}
+      <div class="party-name">{{ quote.title }}</div>
+      {% if version.province %}<div class="party-line">{{ version.province }}</div>{% endif %}
+      {% if version.surface_m2 %}<div class="party-line">{{ version.surface_m2 | qty }} m² de estructura{% if version.floors %} · {{ version.floors }} {{ "planta" if version.floors == 1 else "plantas" }}{% endif %}</div>{% endif %}
+      {% endif %}
+    </div>
+  </div>
+
+  <h1>{{ quote.title }}</h1>
+  <p class="lead">
+    {% if detailed %}Relación valorada de los trabajos de estructura incluidos en la oferta.
+    {% else %}Alcance de los trabajos de estructura incluidos en el precio global de la oferta.{% endif %}
+  </p>
+
+  <table>
+    <thead>
+      <tr>
+        <th style="width:16mm">Ref.</th>
+        <th>Descripción</th>
+        {% if detailed %}
+        <th class="num" style="width:22mm">Cantidad</th>
+        <th style="width:10mm">Ud</th>
+        <th class="num" style="width:24mm">Precio</th>
+        <th class="num" style="width:27mm">Importe</th>
+        {% else %}
+        <th class="num" style="width:26mm">Medición</th>
+        {% endif %}
+      </tr>
+    </thead>
+    <tbody>
+    {% for chapter in chapters %}
+      <tr class="chapter">
+        <td>{{ chapter.code }}</td>
+        <td>{{ chapter.name }}</td>
+        {% if detailed %}<td colspan="3"></td><td class="num">{{ chapter.subtotal | money }}</td>
+        {% else %}<td></td>{% endif %}
+      </tr>
+      {% for item in chapter['items'] %}
+      <tr>
+        <td class="code">{{ chapter.code }}.{{ '%02d' | format(loop.index) }}</td>
+        <td>
+          {{ item.description }}
+          {% if item.measurement_note %}<div class="note">{{ item.measurement_note }}</div>{% endif %}
+          {% if detailed and item.extras_note and item.extras_amount | float > 0 %}<div class="note">Incluye adicional: {{ item.extras_note }} ({{ item.extras_amount | money }})</div>{% endif %}
+          {% if detailed and item.discount | float > 0 %}<div class="note">Descuento de partida: −{{ item.discount | money }}</div>{% endif %}
+        </td>
+        {% if detailed %}
+          {% if item.included_in_base %}
+          {% if item.quantity | float > 0 %}<td class="num">{{ item.quantity | qty }}</td><td>{{ item.unit | unit }}</td>{% else %}<td></td><td></td>{% endif %}
+          <td class="num included" colspan="2">Incluido</td>
+          {% else %}
+          <td class="num">{{ item.quantity | qty }}</td>
+          <td>{{ item.unit | unit }}</td>
+          <td class="num">{{ item.unit_price | number(2) }}</td>
+          <td class="num">{{ item.final_amount | money }}</td>
+          {% endif %}
+        {% else %}
+          {% if item.included_in_base and not item.quantity | float > 0 %}
+          <td class="num included">Incluido</td>
+          {% else %}
+          <td class="num">{{ item.quantity | qty }} {{ item.unit | unit }}</td>
+          {% endif %}
+        {% endif %}
+      </tr>
+      {% endfor %}
+    {% endfor %}
+    </tbody>
+  </table>
+
+  <table class="totals">
+    {% if has_discount %}
+    <tr class="muted"><td>Importe</td><td class="num">{{ totals.subtotal | money }}</td></tr>
+    <tr class="muted"><td>Descuento{% if version.discount_pct | float > 0 %} ({{ version.discount_pct | pct }}){% endif %}</td><td class="num">−{{ totals.discount_total | money }}</td></tr>
+    {% endif %}
+    <tr><td>Base imponible</td><td class="num">{{ totals.taxable_base | money }}</td></tr>
+    <tr class="muted"><td>{{ totals.tax_mode_label }}{% if totals.tax_rate | float > 0 %} ({{ totals.tax_rate | pct }}){% endif %}</td><td class="num">{{ totals.tax_amount | money }}</td></tr>
+    <tr class="grand"><td>Total</td><td class="num">{{ totals.total | money }}</td></tr>
+  </table>
+  {% if totals.tax_legal_note %}<p class="legal" style="text-align:right;margin-top:2mm">{{ totals.tax_legal_note }}</p>{% endif %}
+
+  {% if client_supplied or not_included %}
+  <section class="block">
+    <div class="cols">
+      {% if client_supplied %}
+      <div>
+        <h2>A cargo del cliente</h2>
+        <ul class="clean">
+          {% for o in client_supplied %}<li>{{ o.name }}{% if o.quantity | float > 0 %} — {{ o.quantity | qty }} {{ o.unit | unit }}{% endif %}</li>{% endfor %}
+        </ul>
+      </div>
+      {% endif %}
+      {% if not_included %}
+      <div>
+        <h2>No incluido en la oferta</h2>
+        <ul class="clean">
+          {% for o in not_included %}<li>{{ o.name }}</li>{% endfor %}
+        </ul>
+      </div>
+      {% endif %}
+    </div>
+  </section>
+  {% endif %}
+
+  {% if version.payment_terms or version.execution_time %}
+  <section class="block">
+    <div class="cols">
+      {% if version.payment_terms %}<div><h2>Forma de pago</h2><p>{{ version.payment_terms }}</p></div>{% endif %}
+      {% if version.execution_time %}<div><h2>Plazo de ejecución</h2><p>{{ version.execution_time }}</p></div>{% endif %}
+    </div>
+  </section>
+  {% endif %}
+  {% if version.conditions %}<section class="block"><h2>Condiciones</h2><p>{{ version.conditions }}</p></section>{% endif %}
+  {% if version.exclusions %}<section class="block"><h2>Exclusiones</h2><p>{{ version.exclusions }}</p></section>{% endif %}
+
+  <section class="block legal">
+    <p>Oferta válida hasta el {{ version.valid_until | date }}. Las mediciones son estimadas; se facturará la medición realmente ejecutada salvo pacto de precio cerrado.{% if s.company.bank_account %} Cuenta de abono: {{ s.company.bank_account }}.{% endif %}</p>
+    {% if s.company.pdf_footer %}<p>{{ s.company.pdf_footer }}</p>{% endif %}
+  </section>
+
+  <div class="sign">
+    <div>Por {{ s.company.legal_name or s.company.name }}{% if s.issued_by %}<br>{{ s.issued_by.name }}{% endif %}</div>
+    <div>Conforme el cliente (firma, sello y fecha)</div>
+  </div>
+</div>
+</body>
+</html>
