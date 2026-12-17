@@ -11,7 +11,7 @@ from app.core.audit import audit, diff
 from app.core.deps import Ctx, get_ctx, require
 from app.core.errors import Conflict, Unprocessable
 from app.core.pagination import One, Page, PageParams, Schema, apply_search, paginate
-from app.core.permissions import PERMISSIONS
+from app.core.permissions import ADMIN_ROLE, PERMISSIONS
 from app.core.security import hash_password, validate_password_strength
 from app.domain import enums
 from app.domain.taxes import DEFAULT_RATES, TAX_MODE_LABELS
@@ -150,6 +150,11 @@ def _admins_left(ctx: Ctx, excluding_role: uuid.UUID | None = None, excluding_us
 def update_role(role_id: uuid.UUID, body: RoleIn, ctx: Ctx = Depends(require("users.manage"))):
     role = get_or_404(ctx, Role, role_id, "Rol")
     perms = _check_permissions(body.permissions)
+    if role.is_system and (body.name != role.name or (role.name == ADMIN_ROLE and set(perms) != set(role.permissions))):
+        # Los roles de sistema conservan su nombre y el de administración todos sus permisos:
+        # así siempre existe un rol capaz de deshacer un cambio de permisos erróneo.
+        raise Conflict("Los roles de sistema no se pueden renombrar y el rol Administrador conserva todos sus permisos; "
+                       "crea un rol nuevo para personalizarlo", code="SYSTEM_ROLE")
     if "users.manage" in role.permissions and "users.manage" not in perms and _admins_left(ctx, excluding_role=role.id) == 0:
         raise Conflict("Debe quedar al menos un usuario con permiso para gestionar usuarios", code="LAST_ADMIN")
     changes = diff(role, {"name": body.name, "description": body.description, "permissions": perms})
@@ -163,6 +168,8 @@ def update_role(role_id: uuid.UUID, body: RoleIn, ctx: Ctx = Depends(require("us
 @router.delete("/roles/{role_id}", status_code=204, summary="Eliminar rol sin usuarios")
 def delete_role(role_id: uuid.UUID, ctx: Ctx = Depends(require("users.manage"))):
     role = get_or_404(ctx, Role, role_id, "Rol")
+    if role.is_system:
+        raise Conflict("Los roles de sistema no se pueden eliminar", code="SYSTEM_ROLE")
     if ctx.db.execute(select(func.count()).select_from(User).where(User.role_id == role.id)).scalar_one():
         raise Conflict("El rol tiene usuarios asignados", code="IN_USE")
     ctx.db.delete(role)
@@ -218,6 +225,8 @@ def directory(ctx: Ctx = Depends(get_ctx)):
 def create_user(body: UserIn, ctx: Ctx = Depends(require("users.manage"))):
     get_or_404(ctx, Role, body.role_id, "Rol")
     validate_password_strength(body.password)
+    if ctx.db.execute(select(User.id).where(func.lower(User.email) == body.email.lower())).first():
+        raise Conflict("Ya existe un usuario con ese correo electrónico", code="DUPLICATE_EMAIL")
     user = User(company_id=ctx.company_id, email=body.email.lower(), full_name=body.full_name, role_id=body.role_id,
                 password_hash=hash_password(body.password), is_active=body.is_active)
     ctx.db.add(user)

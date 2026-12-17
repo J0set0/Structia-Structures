@@ -254,6 +254,7 @@ def seed_demo(company_id: uuid.UUID, admin_id: uuid.UUID, with_quotes: bool = Tr
         def mark_demo(version):
             quote = db.get(QuoteHeader, version.quote_id)
             quote.is_demo = True
+            db.flush()  # antes de cualquier expire_all(), que descartaría el cambio pendiente
             return quote
 
         def refreshed(version_id):
@@ -360,7 +361,8 @@ def purge_demo(company_id: uuid.UUID) -> None:
             db.execute(text(f"ALTER TABLE {table} DISABLE TRIGGER USER"))
         p = {"c": company_id}
         db.execute(text("UPDATE projects SET awarded_version_id = NULL WHERE company_id = :c AND is_demo"), p)
-        db.execute(text("UPDATE quote_headers SET current_version_id = NULL, accepted_version_id = NULL "
+        # Se devuelven a borrador para poder soltar la versión aceptada (restricción accepted_has_version).
+        db.execute(text("UPDATE quote_headers SET status = 'draft', current_version_id = NULL, accepted_version_id = NULL "
                         "WHERE company_id = :c AND is_demo"), p)
         db.execute(text("DELETE FROM quote_documents WHERE company_id = :c AND version_id IN (SELECT v.id FROM "
                         "quote_versions v JOIN quote_headers q ON q.id = v.quote_id WHERE q.is_demo)"), p)

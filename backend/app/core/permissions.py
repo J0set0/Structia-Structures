@@ -30,8 +30,10 @@ PERMISSIONS: dict[str, str] = {
 
 ALL = sorted(PERMISSIONS)
 
+ADMIN_ROLE = "Administrador"
+
 SYSTEM_ROLES: dict[str, dict] = {
-    "Administrador": {"description": "Acceso completo", "permissions": ALL},
+    ADMIN_ROLE: {"description": "Acceso completo", "permissions": ALL},
     "Dirección": {
         "description": "Dirección: todo salvo gestión de usuarios",
         "permissions": [p for p in ALL if p != "users.manage"],

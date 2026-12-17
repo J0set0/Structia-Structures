@@ -202,6 +202,26 @@ def test_gestion_de_usuarios_y_ultimo_administrador(admin, app):
     assert admin.post("/roles", {"name": "Raro", "permissions": ["no.existe"]}).status_code == 422
 
 
+def test_roles_de_sistema_protegidos(admin):
+    roles = {r["name"]: r for r in admin.ok(admin.get("/roles"))}
+    administrador, consulta = roles["Administrador"], roles["Consulta"]
+    # El rol de administración no se puede recortar, renombrar ni eliminar.
+    recortado = {"name": "Administrador", "description": None, "permissions": ["clients.read"]}
+    r = admin.patch(f"/roles/{administrador['id']}", recortado)
+    assert r.status_code == 409 and r.json()["error"]["code"] == "SYSTEM_ROLE"
+    assert admin.patch(f"/roles/{consulta['id']}", {**consulta, "name": "Otro nombre"}).status_code == 409
+    for role in (administrador, consulta):
+        r = admin.delete(f"/roles/{role['id']}")
+        assert r.status_code == 409 and r.json()["error"]["code"] == "SYSTEM_ROLE"
+    # Los demás roles de sistema sí admiten ajustar permisos, y los personalizados se gestionan libremente.
+    ajustado = admin.ok(admin.patch(f"/roles/{consulta['id']}", {**consulta, "permissions": consulta["permissions"]}))
+    assert ajustado["is_system"] is True
+    propio = admin.ok(admin.post("/roles", {"name": f"Propio {uid()}", "permissions": ["clients.read"]}), 201)
+    admin.ok(admin.patch(f"/roles/{propio['id']}", {"name": propio["name"] + " bis", "permissions": []}))
+    assert admin.delete(f"/roles/{propio['id']}").status_code == 204
+    assert {r["name"] for r in admin.ok(admin.get("/roles"))} >= {"Administrador", "Consulta"}
+
+
 # ------------------------------------------------------------------ autenticación
 def test_login_bloqueo_refresh_y_recuperacion(app, company_b, monkeypatch):
     from app.api.v1 import auth as auth_module
@@ -354,3 +374,27 @@ def test_emision_doble_simultanea(app, admin, base_data, new_quote):
     assert sorted(codes) == [200, 409]
     detail = admin.ok(admin.get(f"/quotes/{s['quote']['id']}"))
     assert len(detail["versions"]) == 1 and len(detail["versions"][0]["documents"]) == 1
+
+
+# ------------------------------------------------------------------ datos de demostración
+def test_datos_de_demostracion_identificados_y_purgables(app):
+    """Todo lo que crea la carga de demostración queda marcado, y la purga no deja restos."""
+    from app.services import bootstrap
+
+    tag = f"demo{uid().lower()}"
+    company_id, admin_id = bootstrap.create_company(f"Demo {tag}", f"Demo {tag}", f"admin@{tag}.test", PASSWORD)
+    bootstrap.seed_demo(company_id, admin_id)
+    counts = "SELECT count(*), count(*) FILTER (WHERE is_demo) FROM {} WHERE company_id = :c"
+    with admin_session() as db:
+        for table in ("clients", "projects", "resources", "price_tariffs", "quote_headers"):
+            total, demo = db.execute(text(counts.format(table)), {"c": company_id}).one()
+            assert total > 0 and total == demo, f"{table}: {demo} de {total} marcados como demostración"
+    session = Api(app, f"admin@{tag}.test")
+    quotes = session.ok(session.get("/quotes"))
+    assert len(quotes) >= 3 and all(q["is_demo"] for q in quotes)
+
+    bootstrap.purge_demo(company_id)
+    with admin_session() as db:
+        for table in ("clients", "projects", "resources", "price_tariffs", "quote_headers", "quote_versions", "actual_costs"):
+            assert db.execute(text(f"SELECT count(*) FROM {table} WHERE company_id = :c"), {"c": company_id}).scalar_one() == 0, table
+    assert session.ok(session.get("/quotes")) == []
