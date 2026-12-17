@@ -5,18 +5,51 @@ márgenes ni recursos valorados.
 """
 from __future__ import annotations
 
+import base64
 from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
 from functools import lru_cache
 from pathlib import Path
 
 from jinja2 import Environment, FileSystemLoader, select_autoescape
+from markupsafe import Markup
 
 from app.core.config import get_settings
 from app.core.errors import AppError
 from app.domain.enums import UNIT_LABELS
 
 TEMPLATES = Path(__file__).resolve().parent.parent / "templates"
+FONTS = Path(__file__).resolve().parent.parent / "assets" / "fonts"
+
+# Inter (SIL OFL 1.1) viaja con la aplicación y se incrusta en el documento: el PDF sale igual
+# en cualquier servidor, sin depender de las tipografías instaladas en el sistema. Se usan pesos
+# estáticos (no la variable) para que Chromium los incruste como TrueType y no como Type 3.
+_FONT_WEIGHTS = (400, 600, 700)
+_FONT_SUBSETS = (
+    ("latin-ext",
+     "U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,"
+     "U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C4,U+2113,U+2C60-2C7F,U+A720-A7FF"),
+    ("latin",
+     "U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,"
+     "U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD"),
+)
+
+
+@lru_cache
+def font_css() -> str:
+    """@font-face de Inter con los ficheros incrustados en base64 (cadena vacía si faltan)."""
+    rules = []
+    for weight in _FONT_WEIGHTS:
+        for subset, unicode_range in _FONT_SUBSETS:
+            path = FONTS / f"inter-{subset}-{weight}-normal.woff2"
+            if not path.is_file():
+                continue
+            data = base64.b64encode(path.read_bytes()).decode("ascii")
+            rules.append(
+                f"@font-face{{font-family:Inter;font-style:normal;font-weight:{weight};font-display:block;"
+                f"src:url(data:font/woff2;base64,{data}) format('woff2');unicode-range:{unicode_range};}}"
+            )
+    return "".join(rules)
 
 
 def _dec(value) -> Decimal | None:
@@ -90,7 +123,7 @@ def render_offer_html(snapshot: dict, kind: str, draft: bool = False) -> str:
     obligations = state.get("obligations", [])
     return _env().get_template("offer.html").render(
         s=snapshot, state=state, quote=state["quote"], version=state["version"], totals=state["totals"],
-        chapters=chapters, detailed=(kind == "detailed"), draft=draft,
+        chapters=chapters, detailed=(kind == "detailed"), draft=draft, font_css=Markup(font_css()),
         client_supplied=[o for o in obligations if o["responsible"] == "client"],
         not_included=[o for o in obligations if o["responsible"] == "not_included"],
         has_discount=_dec(state["totals"]["discount_total"]) not in (None, Decimal("0.00"), Decimal(0)),
@@ -104,6 +137,7 @@ def html_to_pdf(html: str, footer_left: str = "") -> bytes:
     except ImportError as exc:  # pragma: no cover
         raise AppError("Playwright no está instalado en el servidor", code="PDF_UNAVAILABLE", status_code=503) from exc
     footer = (
+        f'<style>{font_css()}</style>'
         '<div style="width:100%;font-size:7px;color:#8a94a3;padding:0 14mm;display:flex;'
         'justify-content:space-between;font-family:Inter,Arial,sans-serif;">'
         f'<span>{footer_left}</span>'
@@ -118,6 +152,7 @@ def html_to_pdf(html: str, footer_left: str = "") -> bytes:
             try:
                 page = browser.new_page()
                 page.set_content(html, wait_until="load")
+                page.evaluate("document.fonts.ready.then(() => true)")
                 return page.pdf(
                     format="A4", print_background=True, display_header_footer=True, header_template="<span></span>",
                     footer_template=footer, margin={"top": "14mm", "bottom": "18mm", "left": "0", "right": "0"},

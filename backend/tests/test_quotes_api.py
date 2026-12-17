@@ -335,3 +335,13 @@ def test_vista_previa_no_contiene_costes(admin, base_data, new_quote):
     html = admin.get(f"/quote-versions/{vid(s)}/preview?format=detailed")
     assert html.status_code == 200 and "BORRADOR" in html.text and "5.000,00" in html.text
     assert "3.000,00" not in html.text and "Oficial" not in html.text  # ni coste total ni recursos valorados
+
+
+def test_la_oferta_incrusta_su_tipografia(admin, base_data, new_quote):
+    """El documento no depende de las tipografías instaladas en el servidor: Inter viaja incrustada."""
+    from app.services.pdf import font_css
+
+    assert font_css().count("@font-face") == 6  # 3 pesos × (latin, latin-ext)
+    s = new_quote(items=[{"catalog_item_id": base_data["pil"]["id"], "quantity": "10"}])
+    html = admin.get(f"/quote-versions/{vid(s)}/preview")
+    assert html.status_code == 200 and "data:font/woff2;base64," in html.text

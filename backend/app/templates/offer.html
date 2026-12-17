@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <title>Oferta {{ quote.number }}</title>
 <style>
+  {{ font_css }}
   @page { size: A4; }
   * { box-sizing: border-box; }
   html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
@@ -47,7 +48,7 @@
   .legal { font-size: 8pt; color: #5b6676; }
   .sign { display: flex; gap: 10mm; margin-top: 12mm; break-inside: avoid; }
   .sign > div { flex: 1; border-top: 0.75pt solid #9aa4b2; padding-top: 2mm; font-size: 8pt; color: #5b6676; height: 26mm; }
-  .watermark { position: fixed; top: 42%; left: 0; right: 0; text-align: center; font-size: 78pt; font-weight: 800; color: rgba(23, 43, 66, 0.06); transform: rotate(-24deg); letter-spacing: 0.08em; z-index: 0; }
+  .watermark { position: fixed; top: 42%; left: 0; right: 0; text-align: center; font-size: 78pt; font-weight: 700; color: rgba(23, 43, 66, 0.06); transform: rotate(-24deg); letter-spacing: 0.08em; z-index: 0; }
   .content { position: relative; z-index: 1; }
 </style>
 </head>

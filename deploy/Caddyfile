@@ -1,0 +1,24 @@
+# Proxy de entrada de STRUCTIA STRUCTURES.
+#
+# SITE_ADDRESS=":80"                    → HTTP sin cifrar (pruebas en local o detrás de otro proxy TLS)
+# SITE_ADDRESS="presupuestos.midominio.es" → HTTPS automático (Let's Encrypt), con redirección desde HTTP
+{$SITE_ADDRESS::80} {
+	encode zstd gzip
+
+	# Caddy descarta el X-Forwarded-For que envíe el cliente y pone la IP real: la API la usa para
+	# limitar peticiones y para la auditoría (FORWARDED_HOPS=1).
+	reverse_proxy frontend:3000
+
+	header {
+		-Server
+		Strict-Transport-Security "max-age=31536000" {
+			match {
+				header X-Forwarded-Proto https
+			}
+		}
+	}
+
+	request_body {
+		max_size 25MB
+	}
+}
