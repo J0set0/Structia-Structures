@@ -142,7 +142,7 @@
         </td>
         {% if detailed %}
           {% if item.included_in_base %}
-          <td class="num">{{ item.quantity | qty }}</td><td>{{ item.unit | unit }}</td>
+          {% if item.quantity | float > 0 %}<td class="num">{{ item.quantity | qty }}</td><td>{{ item.unit | unit }}</td>{% else %}<td></td><td></td>{% endif %}
           <td class="num included" colspan="2">Incluido</td>
           {% else %}
           <td class="num">{{ item.quantity | qty }}</td>
@@ -151,7 +151,11 @@
           <td class="num">{{ item.final_amount | money }}</td>
           {% endif %}
         {% else %}
+          {% if item.included_in_base and not item.quantity | float > 0 %}
+          <td class="num included">Incluido</td>
+          {% else %}
           <td class="num">{{ item.quantity | qty }} {{ item.unit | unit }}</td>
+          {% endif %}
         {% endif %}
       </tr>
       {% endfor %}
@@ -177,7 +181,7 @@
       <div>
         <h2>A cargo del cliente</h2>
         <ul class="clean">
-          {% for o in client_supplied %}<li>{{ o.name }} — {{ o.quantity | qty }} {{ o.unit | unit }}</li>{% endfor %}
+          {% for o in client_supplied %}<li>{{ o.name }}{% if o.quantity | float > 0 %} — {{ o.quantity | qty }} {{ o.unit | unit }}{% endif %}</li>{% endfor %}
         </ul>
       </div>
       {% endif %}

@@ -328,9 +328,12 @@ def _resolve_base_coverage(items: tuple[ItemInput, ...], results: list[ItemResul
     # Coste de la partida base: si sus partidas incluidas llevan coste propio, el coste
     # estimado de tarifa de la base se descarta (de lo contrario se contaría dos veces).
     for base_item, base_result in base_lines:
+        # Solo cuenta el detalle ya medido: una partida incluida sin cantidad todavía no aporta coste
+        # y no debe borrar la estimación de la tarifa (el margen pasaría a parecer del 100 %).
         children = [
             r for i, r in zip(items, results, strict=True)
             if i.included_in_base and i.catalog_code in base_item.covers_codes and r.cost_source != "none"
+            and D(i.quantity) > ZERO
         ]
         if not children:
             continue
@@ -405,7 +408,13 @@ def calculate_quote(data: QuoteInput) -> QuoteResult:
 
     cost_complete = True
     for item, r in zip(data.items, results, strict=True):
-        if r.cost_source == "none" and r.price_status == "ok" and r.final_amount > ZERO:
+        priced = r.price_status == "ok" and r.final_amount > ZERO
+        # Línea con importe y sin ningún coste propio (ni imputable ni asumido por terceros). El coste de
+        # una partida base puede estar en sus partidas incluidas («children»): ese caso no se avisa aquí.
+        costless = r.cost_source == "none" or (
+            r.cost_source != "children" and r.imputable_cost + r.client_supplied_value + r.excluded_value == ZERO
+        )
+        if priced and costless:
             cost_complete = False
             notices.append(Notice(
                 "COST_MISSING", f"«{item.description}» no tiene coste: el margen no es fiable.", "warning", item.key,

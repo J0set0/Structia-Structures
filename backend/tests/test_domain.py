@@ -161,6 +161,33 @@ def test_6d_coste_base_estimado_no_se_suma_al_detalle_incluido():
     assert r.items[0].cost_source == "children"
 
 
+def test_6d2_detalle_incluido_sin_medir_no_borra_la_estimacion():
+    """Una partida incluida todavía sin cantidad no puede dejar la base sin coste (margen falso del 100 %)."""
+    base = ItemInput("base", "Estructura completa", "m2", Dec("800"), Dec("48"), catalog_code="EST-M2",
+                     covers_codes=("PIL",), estimated_unit_cost=Dec("36"))
+    sin_medir = ItemInput("x", "Pilares", "m3", Dec("0"), None, catalog_code="PIL", included_in_base=True,
+                          resources=(res("h", "100"),))
+    r = calculate_quote(QuoteInput(items=(base, sin_medir)))
+    assert r.items[0].cost_source == "estimated"
+    assert r.total_cost == Dec("28800.00")
+    assert r.margin_pct == Dec("25.00")
+
+
+def test_6d3_partida_con_importe_y_sin_coste_avisa():
+    """Sin coste no hay margen fiable: se avisa y el coste se marca como incompleto, tenga el origen que tenga."""
+    sin_origen = ItemInput("a", "Estructura completa", "m2", Dec("800"), Dec("48"))
+    coste_cero = ItemInput("b", "Muro", "m2", Dec("10"), Dec("60"), manual_unit_cost=Dec("0"))
+    recursos_cero = ItemInput("c", "Losa", "m2", Dec("10"), Dec("60"), resources=(res("gratis", "0"),))
+    for item in (sin_origen, coste_cero, recursos_cero):
+        r = calculate_quote(QuoteInput(items=(item,)))
+        assert r.cost_complete is False, item.key
+        assert [n.code for n in r.notices if n.item_key == item.key].count("COST_MISSING") == 1, item.key
+    # Lo aportado por el cliente no es «sin coste»: es una obligación suya valorada.
+    cliente = ItemInput("d", "Losa", "m2", Dec("10"), Dec("60"), resources=(res("acero", "100"),))
+    r = calculate_quote(QuoteInput(items=(cliente,), global_assignments={"type:material": "client"}))
+    assert r.cost_complete is True and r.client_supplied_value == Dec("1000.00") and r.total_cost == Dec("0.00")
+
+
 def test_6e_partida_de_catalogo_repetida_avisa():
     a = ItemInput("a", "Pilares P1", "m3", Dec("1"), Dec("1"), catalog_code="PIL")
     b = ItemInput("b", "Pilares P2", "m3", Dec("1"), Dec("1"), catalog_code="PIL")
