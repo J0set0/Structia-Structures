@@ -113,8 +113,10 @@ services:
     image: postgres:16-alpine
     profiles: ["backup"]
     restart: unless-stopped
+    # Espera al backend: así la primera copia se hace con las migraciones ya aplicadas.
     depends_on:
       db: { condition: service_healthy }
+      backend: { condition: service_healthy }
     environment:
       PGHOST: db
       PGUSER: structia

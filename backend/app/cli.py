@@ -56,8 +56,11 @@ def cmd_bootstrap(args) -> None:
                    "El cliente facilitará acceso, acopio, agua y suministro eléctrico a pie de obra.",
         exclusions="Licencias, tasas, proyecto y dirección facultativa.\nControl de calidad y ensayos.",
     )
-    company_id, _ = bootstrap.create_company(
+    company_id, admin_id = bootstrap.create_company(
         INITIAL_COMPANY, INITIAL_COMPANY, email, password, args.admin_name or "Administrador", settings=settings)
+    # Catálogo estándar de estructuras, sin precios: las tarifas las introduce o importa la empresa.
+    with session_scope(str(company_id)) as db:
+        bootstrap.seed_standard_catalog(bootstrap.admin_ctx(db, company_id, admin_id))
     log.info("Empresa inicial creada: %s (%s). Administrador: %s", INITIAL_COMPANY, company_id, email)
 
 

@@ -87,6 +87,8 @@ export function refreshSession(): Promise<boolean> {
         headers: { "X-Requested-With": "XMLHttpRequest" },
       });
       if (!response.ok) {
+        // Se descarta el cuerpo para liberar la conexión: sin sesión, la respuesta no aporta nada.
+        void response.body?.cancel();
         accessToken = null;
         return false;
       }
